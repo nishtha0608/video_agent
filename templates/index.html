@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Video Agent</title>
+<style>
+  :root{
+    --bg:#0f1116; --panel:#171a21; --panel-2:#1e2230; --line:#2b3040;
+    --ink:#e8eaf0; --muted:#9298ab; --accent:#ff6f59; --accent-ink:#3a1a14;
+    --ok:#2ec4b6; --err:#ff5c5c; --warn:#e8a93b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"SF Pro Text",ui-sans-serif,"Segoe UI",Roboto,sans-serif;
+    line-height:1.5;
+  }
+  header{padding:20px 28px; border-bottom:1px solid var(--line);}
+  header h1{margin:0; font-size:22px;}
+  header p{margin:4px 0 0; color:var(--muted); font-size:13.5px;}
+  .layout{display:grid; grid-template-columns:340px 1fr; gap:0; min-height:calc(100vh - 73px);}
+  .sidebar{
+    padding:22px; border-right:1px solid var(--line); background:var(--panel);
+    overflow-y:auto;
+  }
+  .main{padding:22px 28px; overflow-y:auto;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:13px; font-weight:600; margin-bottom:5px; color:var(--ink);}
+  .field .hint{font-size:11.5px; color:var(--muted); margin-top:4px;}
+  input[type=text], input[type=number], select, textarea{
+    width:100%; background:var(--panel-2); border:1px solid var(--line); color:var(--ink);
+    border-radius:8px; padding:9px 11px; font-size:13.5px; font-family:inherit;
+  }
+  textarea{resize:vertical;}
+  input:focus, select:focus, textarea:focus{outline:none; border-color:var(--accent);}
+  .radio-row{display:flex; gap:10px;}
+  .radio-row label{
+    display:flex; align-items:center; gap:6px; font-size:13.5px; font-weight:500;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    padding:8px 12px; cursor:pointer; flex:1;
+  }
+  .radio-row input{width:auto;}
+  details{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:16px;}
+  details summary{cursor:pointer; font-size:13px; font-weight:600;}
+  details .field{margin-top:12px;}
+  hr.div{border:none; border-top:1px solid var(--line); margin:18px 0;}
+  h3.sub{font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 12px;}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  button.generate{
+    width:100%; padding:13px; border:none; border-radius:9px; background:var(--accent);
+    color:#fff; font-size:15px; font-weight:700; cursor:pointer; margin-top:6px;
+  }
+  button.generate:disabled{opacity:.55; cursor:not-allowed;}
+  button.stop{
+    width:100%; padding:13px; border:1px solid var(--line); border-radius:9px;
+    background:var(--panel-2); color:inherit; font-size:15px; font-weight:700;
+    cursor:pointer; margin-top:8px; display:none;
+  }
+  button.stop:disabled{opacity:.55; cursor:not-allowed;}
+  .status-box{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:14px 16px; margin-bottom:20px; font-size:13.5px; color:var(--muted);
+    min-height:20px;
+  }
+  .status-box.err{color:var(--err); border-color:var(--err);}
+  .status-box.ok{color:var(--ok); border-color:var(--ok);}
+  .scene{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:16px; margin-bottom:16px;
+  }
+  .scene h4{margin:0 0 10px; font-size:14px;}
+  .scene-media{display:flex; gap:16px; flex-wrap:wrap;}
+  .scene-media img{width:280px; max-width:100%; border-radius:8px; border:1px solid var(--line);}
+  .scene-media video{width:340px; max-width:100%; border-radius:8px; border:1px solid var(--line);}
+  .score-line{font-size:13px; margin-top:8px; color:var(--muted);}
+  .final-video{margin-top:8px;}
+  .final-video video{width:100%; max-width:640px; border-radius:10px; border:1px solid var(--line);}
+  a.download{
+    display:inline-block; margin-top:10px; padding:10px 16px; background:var(--panel-2);
+    border:1px solid var(--line); border-radius:8px; color:var(--ink); text-decoration:none;
+    font-size:13.5px; font-weight:600;
+  }
+  .placeholder{color:var(--muted); font-size:13.5px;}
+  .tab-row{display:flex; gap:10px; margin-bottom:22px;}
+  .tab-btn{
+    flex:1; padding:11px; border:1px solid var(--line); border-radius:9px;
+    background:var(--panel-2); color:var(--muted); font-size:14px; font-weight:700;
+    cursor:pointer;
+  }
+  .tab-btn.active{background:var(--accent); color:#fff; border-color:var(--accent);}
+  label.checkbox-row{
+    display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:500;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    padding:9px 12px; cursor:pointer;
+  }
+  label.checkbox-row input{width:auto;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎬 AI Video Agent</h1>
+  <p>Plain HTML frontend for the same pipeline.py backend — no Streamlit required.</p>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <h3 class="sub">Project settings</h3>
+    <div class="field">
+      <label>Google Cloud Project ID</label>
+      <input type="text" id="project_id" placeholder="your-gcp-project-id">
+    </div>
+    <div class="field">
+      <label>Vertex AI Location</label>
+      <input type="text" id="location" value="us-central1">
+    </div>
+
+    <hr class="div">
+    <h3 class="sub">Models</h3>
+    <div class="field">
+      <label>Text model</label>
+      <input type="text" id="text_model" value="gemini-2.5-flash-lite">
+    </div>
+    <div class="field">
+      <label>Image model</label>
+      <input type="text" id="image_model" value="gemini-2.5-flash-image">
+    </div>
+    <div class="field">
+      <label>Video model</label>
+      <input type="text" id="video_model" value="veo-3.1-fast-generate-001">
+    </div>
+
+    <hr class="div">
+    <h3 class="sub">Quality control</h3>
+    <div class="field">
+      <label>Minimum quality score to pass (1-5)</label>
+      <input type="number" id="threshold" min="1" max="5" step="0.5" value="3.0">
+    </div>
+    <div class="field">
+      <label>Max retries per scene</label>
+      <input type="number" id="max_retries" min="0" max="5" step="1" value="1">
+      <div class="hint">Human mode defaults higher (safety filter is less predictable); animal mode defaults lower.</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="tab-row">
+      <button class="tab-btn active" id="tabVideoBtn" type="button">🎬 Video Generator</button>
+      <button class="tab-btn" id="tabPodcastBtn" type="button">🎙️ Podcast</button>
+    </div>
+
+    <div id="videoPanel">
+    <div class="field">
+      <label>Character type</label>
+      <div class="radio-row">
+        <label><input type="radio" name="character_type" value="Animal characters" checked> Animal characters</label>
+        <label><input type="radio" name="character_type" value="Human characters"> Human characters</label>
+      </div>
+      <div class="hint">Human mode uses stylized middle-aged adults only — Veo can never generate human child/baby/toddler faces regardless of this setting.</div>
+    </div>
+
+    <div class="field">
+      <label>Content type</label>
+      <div class="radio-row">
+        <label><input type="radio" name="content_type" value="Song" checked> Song (nursery rhyme)</label>
+        <label><input type="radio" name="content_type" value="Story"> Story (spoken narration)</label>
+        <label><input type="radio" name="content_type" value="Game"> Game (find it / spot it)</label>
+        <label><input type="radio" name="content_type" value="MusicalSong"> Musical Song (real instrumental music)</label>
+      </div>
+      <div class="hint">Song writes rhyming sing-along lyrics. Story writes spoken narration telling one continuous story (beginning/middle/end) across the scenes. Game writes self-contained "spot it / find it" rounds (like "Find the Balloon") -- each scene is its own round with a question and reveal, not a continuing plot. Note: AI art can't guarantee a perfectly fair puzzle every round -- unclear rounds get retried by the quality check below, but it's not a hard guarantee. Musical Song writes the same lyrics as Song, but also generates real instrumental background music (via Lyria on Vertex AI) and mixes it under the narration -- takes a bit longer and costs a bit more per video.</div>
+    </div>
+
+    <div class="field">
+      <label>Series name (optional)</label>
+      <input type="text" id="series_name" placeholder="e.g. Benny the Bunny's Adventures">
+      <div class="hint" id="seriesHint">Give your series a name to keep the same characters and continue the story across videos made on different days -- Part 1 today, Part 2 tomorrow, etc. Leave blank for a one-off video.</div>
+    </div>
+
+    <div class="field">
+      <label>What's the video about?</label>
+      <textarea id="brief" rows="4"></textarea>
+    </div>
+
+    <div class="field">
+      <label>Narration language</label>
+      <select id="narration_language">
+        <option>English</option>
+        <option>Hindi</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Your own script / lyrics (optional)</label>
+      <textarea id="script" rows="3" placeholder="Paste your own lyrics here and it will be split across the scenes verbatim, instead of the AI inventing lyrics. Scene count is sized to your script automatically -- no need to set it below."></textarea>
+    </div>
+
+    <details>
+      <summary>Advanced: voice, character & visual style (optional)</summary>
+      <div class="field">
+        <label>Voice / narration style</label>
+        <textarea id="voice_profile" rows="4"></textarea>
+      </div>
+      <div class="field">
+        <label>Character description (optional)</label>
+        <textarea id="character_prompt" rows="3" placeholder="e.g. Benny, a light-blue bunny with floppy ears and a red bowtie. Leave blank for a generic character."></textarea>
+      </div>
+      <div class="field">
+        <label>Visual / animation style</label>
+        <textarea id="style_prefix" rows="4"></textarea>
+      </div>
+    </details>
+
+    <div class="field">
+      <label>Video format</label>
+      <select id="aspect_ratio">
+        <option value="16:9">Landscape (16:9)</option>
+        <option value="9:16">Vertical (9:16 — Shorts/Reels/TikTok)</option>
+      </select>
+    </div>
+    <div class="row2">
+      <div class="field" id="numScenesField">
+        <label id="numScenesLabel">Number of scenes</label>
+        <input type="number" id="num_scenes" min="1" max="40" value="3">
+        <div class="hint" id="numScenesHint" style="display:none">Ignored -- sized automatically from your script.</div>
+      </div>
+      <div class="field">
+        <label>Output file name</label>
+        <input type="text" id="output_name" value="final_video.mp4">
+      </div>
+    </div>
+    <div class="field">
+      <label>Watermark text (leave blank for none)</label>
+      <input type="text" id="watermark_text" value="">
+    </div>
+
+    <button class="generate" id="generateBtn">🚀 Generate Video</button>
+    </div>
+
+    <div id="podcastPanel" style="display:none">
+      <div class="field">
+        <label>What's the podcast about?</label>
+        <textarea id="podcast_brief" rows="4" placeholder="e.g. Two curious animal friends explore why the sky is blue, with fun facts and silly questions along the way."></textarea>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label>Host A name</label>
+          <input type="text" id="podcast_host_a_name" value="Ollie">
+        </div>
+        <div class="field">
+          <label>Host B name</label>
+          <input type="text" id="podcast_host_b_name" value="Mia">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Narration language</label>
+        <select id="podcast_narration_language">
+          <option>English</option>
+          <option>Hindi</option>
+        </select>
+      </div>
+
+      <details>
+        <summary>Advanced: hosts' look, set & your own script (optional)</summary>
+        <div class="field">
+          <label>Host character description (optional)</label>
+          <textarea id="podcast_character_description" rows="3" placeholder="e.g. Ollie, a fuzzy orange fox with round glasses and a blue bowtie; Mia, a fluffy white rabbit with pink ears and a polka-dot headband. Leave blank for generic host characters."></textarea>
+          <div class="hint">Describes how the two hosts look in the background image -- doesn't affect their voices.</div>
+        </div>
+        <div class="field">
+          <label>Podcast name (optional)</label>
+          <input type="text" id="podcast_name" placeholder="e.g. Fuzzy's Podcast">
+          <div class="hint">Shown on a signboard/banner behind the hosts in every generated visual. Leave blank to default to "&lt;Host A&gt; &amp; &lt;Host B&gt;'s Podcast". AI-rendered text on a backdrop can occasionally come out slightly garbled -- an inherent image-model limitation, not guaranteed perfect.</div>
+        </div>
+        <div class="field">
+          <label>Background / set description (optional)</label>
+          <textarea id="podcast_background_setting" rows="3" placeholder="e.g. a treehouse studio with fairy lights and leafy vines poking in through the window. Leave blank for a generic cozy kids' podcast studio."></textarea>
+          <div class="hint">Describes the studio/set the hosts sit in, separate from how the hosts themselves look.</div>
+        </div>
+        <div class="field">
+          <label>Your own script / dialogue (optional)</label>
+          <textarea id="podcast_script" rows="6" placeholder="Paste your own conversation instead of letting the AI write one. One line per turn, prefixed with the speaker's name (or A:/B:), e.g.:&#10;Ollie: Hey everyone, welcome back!&#10;Mia: Today we're talking about something super fun."></textarea>
+          <div class="hint">When filled in, Podcast length is ignored -- the episode is exactly as long as your script.</div>
+        </div>
+      </details>
+
+      <div class="row2">
+        <div class="field">
+          <label>Podcast length (minutes)</label>
+          <input type="number" id="podcast_length_minutes" min="0.5" max="10" step="0.5" value="3">
+          <div class="hint" id="podcastLengthHint">A two-host conversation is written and synthesized to roughly fill this length.</div>
+        </div>
+        <div class="field">
+          <label>Video format</label>
+          <select id="podcast_aspect_ratio">
+            <option value="16:9">Landscape (16:9)</option>
+            <option value="9:16">Vertical (9:16 — Shorts/Reels/TikTok)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="checkbox-row"><input type="checkbox" id="podcast_add_music"> Add soft background music (via Lyria on Vertex AI)</label>
+        <div class="hint">Optional -- generates a real instrumental bed and mixes it quietly under the conversation. Adds time and cost per episode.</div>
+      </div>
+
+      <div class="field">
+        <label class="checkbox-row"><input type="checkbox" id="podcast_animate"> Animate podcast visuals (like the rhymes)</label>
+        <div class="hint">Optional -- instead of one still image with a slow pan/zoom, generates a real Veo-animated clip for every dialogue turn, fitted to that turn's actual spoken length. Real motion, but costs and takes roughly as long as an equally-long scene-based video (one Veo clip per turn) -- off by default to keep episodes fast and cheap.</div>
+      </div>
+
+      <div class="field">
+        <label>Output file name</label>
+        <input type="text" id="podcast_output_name" value="podcast.mp4">
+      </div>
+
+      <div class="hint" style="margin-bottom:16px">By default, no Veo here -- this pairs real two-host speech (Google Cloud TTS) with one background image and a slow pan/zoom, since a multi-minute episode would need dozens of costly 8-second Veo clips to animate scene by scene. Turn on "Animate podcast visuals" above if you want that anyway.</div>
+
+      <button class="generate" id="generatePodcastBtn">🎙️ Generate Podcast</button>
+    </div>
+
+    <button class="stop" id="stopBtn">⏹ Stop generation</button>
+
+    <hr class="div">
+
+    <div id="statusBox" class="status-box">Enter your details above and click Generate.</div>
+    <div id="scenes"></div>
+    <div id="finalVideo"></div>
+  </div>
+</div>
+
+<script>
+const DEFAULTS = {
+  voice: {{ default_voice_profile | tojson }},
+  voiceStory: {{ default_voice_profile_story | tojson }},
+  voiceGame: {{ default_voice_profile_game | tojson }},
+  styleAnimal: {{ default_style_prefix_animal | tojson }},
+  styleHuman: {{ default_style_prefix_human | tojson }},
+};
+
+const BRIEF_PLACEHOLDERS = {
+  Song: "e.g. A happy nursery rhyme about toy animal friends -- a bunny, a puppy, and a kitten -- working together to clean up their playroom after playtime.",
+  Story: "e.g. A gentle bedtime story about a shy baby fox who's scared of the dark, until his forest friends show him the fireflies that light up the night, and he learns the dark isn't so scary after all.",
+  Game: "e.g. A cheerful bunny game-show host asks kids to find the balloon with a gold star among plain balloons, the duck with polka dots among plain ducks, and so on -- reveal each answer with a happy zoom-in.",
+};
+
+const voiceEl = document.getElementById('voice_profile');
+const styleEl = document.getElementById('style_prefix');
+const maxRetriesEl = document.getElementById('max_retries');
+const briefEl = document.getElementById('brief');
+voiceEl.value = DEFAULTS.voice;
+styleEl.value = DEFAULTS.styleAnimal;
+briefEl.placeholder = BRIEF_PLACEHOLDERS.Song;
+
+document.querySelectorAll('input[name=character_type]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const isHuman = radio.value === 'Human characters' && radio.checked;
+    if (radio.checked) {
+      styleEl.value = radio.value === 'Human characters' ? DEFAULTS.styleHuman : DEFAULTS.styleAnimal;
+      maxRetriesEl.value = radio.value === 'Human characters' ? 3 : 1;
+    }
+  });
+});
+
+const numScenesLabelEl = document.getElementById('numScenesLabel');
+function syncNumScenesLabel(){
+  const isGame = getContentType() === 'Game';
+  numScenesLabelEl.textContent = isGame ? 'Number of rounds' : 'Number of scenes';
+  numScenesHintEl.textContent = isGame
+    ? "Ignored -- sized automatically from your script's rounds."
+    : 'Ignored -- sized automatically from your script.';
+}
+
+document.querySelectorAll('input[name=content_type]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    if (radio.checked) {
+      voiceEl.value = radio.value === 'Story' ? DEFAULTS.voiceStory
+        : radio.value === 'Game' ? DEFAULTS.voiceGame
+        : DEFAULTS.voice;
+      briefEl.placeholder = BRIEF_PLACEHOLDERS[radio.value] || BRIEF_PLACEHOLDERS.Song;
+      syncNumScenesLabel();
+    }
+  });
+});
+
+const scriptEl = document.getElementById('script');
+const numScenesEl = document.getElementById('num_scenes');
+const numScenesHintEl = document.getElementById('numScenesHint');
+function syncNumScenesWithScript(){
+  const hasScript = scriptEl.value.trim().length > 0;
+  numScenesEl.disabled = hasScript;
+  numScenesHintEl.style.display = hasScript ? 'block' : 'none';
+}
+scriptEl.addEventListener('input', syncNumScenesWithScript);
+syncNumScenesWithScript();
+syncNumScenesLabel();
+
+const podcastScriptEl = document.getElementById('podcast_script');
+const podcastLengthEl = document.getElementById('podcast_length_minutes');
+const podcastLengthHintEl = document.getElementById('podcastLengthHint');
+const podcastLengthDefaultHint = podcastLengthHintEl.textContent;
+function syncPodcastLengthWithScript(){
+  const hasScript = podcastScriptEl.value.trim().length > 0;
+  podcastLengthEl.disabled = hasScript;
+  podcastLengthHintEl.textContent = hasScript
+    ? 'Ignored -- the episode is exactly as long as your script.'
+    : podcastLengthDefaultHint;
+}
+podcastScriptEl.addEventListener('input', syncPodcastLengthWithScript);
+syncPodcastLengthWithScript();
+
+const seriesNameEl = document.getElementById('series_name');
+const seriesHintEl = document.getElementById('seriesHint');
+const seriesDefaultHint = seriesHintEl.textContent;
+let seriesLookupTimer = null;
+seriesNameEl.addEventListener('input', () => {
+  clearTimeout(seriesLookupTimer);
+  const name = seriesNameEl.value.trim();
+  if (!name){
+    seriesHintEl.textContent = seriesDefaultHint;
+    return;
+  }
+  seriesLookupTimer = setTimeout(() => {
+    fetch('/api/series_status?name=' + encodeURIComponent(name)).then(r => r.json()).then(s => {
+      if (seriesNameEl.value.trim() !== name) return; // stale response
+      seriesHintEl.textContent = s.has_recap
+        ? `📚 Continuing "${name}" — this will be Part ${s.part_number + 1}, picking up from Part ${s.part_number}.`
+        : `📚 Starting a new series: "${name}" — this will be Part 1.`;
+    });
+  }, 400);
+});
+
+const statusBox = document.getElementById('statusBox');
+const scenesDiv = document.getElementById('scenes');
+const finalVideoDiv = document.getElementById('finalVideo');
+const generateBtn = document.getElementById('generateBtn');
+const generatePodcastBtn = document.getElementById('generatePodcastBtn');
+const stopBtn = document.getElementById('stopBtn');
+const videoPanel = document.getElementById('videoPanel');
+const podcastPanel = document.getElementById('podcastPanel');
+const tabVideoBtn = document.getElementById('tabVideoBtn');
+const tabPodcastBtn = document.getElementById('tabPodcastBtn');
+let pollTimer = null;
+let currentMode = 'video';
+
+tabVideoBtn.addEventListener('click', () => {
+  videoPanel.style.display = 'block';
+  podcastPanel.style.display = 'none';
+  tabVideoBtn.classList.add('active');
+  tabPodcastBtn.classList.remove('active');
+});
+tabPodcastBtn.addEventListener('click', () => {
+  videoPanel.style.display = 'none';
+  podcastPanel.style.display = 'block';
+  tabPodcastBtn.classList.add('active');
+  tabVideoBtn.classList.remove('active');
+});
+
+function val(id){ return document.getElementById(id).value; }
+function escapeHtml(s){
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+function getCharacterType(){
+  return document.querySelector('input[name=character_type]:checked').value;
+}
+
+function getContentType(){
+  return document.querySelector('input[name=content_type]:checked').value;
+}
+
+function renderScenes(scenes){
+  scenesDiv.innerHTML = '';
+  const ids = Object.keys(scenes).sort((a,b)=>parseInt(a)-parseInt(b));
+  for (const id of ids){
+    const s = scenes[id];
+    const box = document.createElement('div');
+    box.className = 'scene';
+    let media = '';
+    if (s.image) media += `<img src="${s.image}" alt="Scene ${id} reference image">`;
+    if (s.video) media += `<video src="${s.video}" controls></video>`;
+    let scoreLine = '';
+    if (s.score){
+      const verdict = s.score.pass ? '✅ Passed' : '🔁 Retrying';
+      scoreLine = `<div class="score-line"><strong>Score:</strong> ${s.score.overall ?? '—'} — ${verdict}<br>${s.score.feedback ?? ''}</div>`;
+    }
+    box.innerHTML = `<h4>Scene ${id}</h4><div class="scene-media">${media}</div>${scoreLine}`;
+    scenesDiv.appendChild(box);
+  }
+}
+
+function poll(){
+  fetch('/api/status').then(r => r.json()).then(state => {
+    statusBox.className = 'status-box';
+    if (state.messages && state.messages.length){
+      statusBox.textContent = state.messages[state.messages.length - 1];
+    }
+    renderScenes(state.scenes || {});
+
+    if (state.status === 'error'){
+      clearInterval(pollTimer);
+      statusBox.classList.add('err');
+      statusBox.textContent = 'Something went wrong: ' + state.error;
+      generateBtn.disabled = false;
+      generatePodcastBtn.disabled = false;
+      stopBtn.style.display = 'none';
+    } else if (state.status === 'cancelled'){
+      clearInterval(pollTimer);
+      statusBox.textContent = '⏹ Generation stopped. You can edit fields and generate again.';
+      generateBtn.disabled = false;
+      generatePodcastBtn.disabled = false;
+      stopBtn.style.display = 'none';
+    } else if (state.status === 'done'){
+      clearInterval(pollTimer);
+      statusBox.classList.add('ok');
+      statusBox.textContent = state.series_part_number
+        ? `🎉 Final video is ready! Saved as Part ${state.series_part_number} of "${seriesNameEl.value.trim()}".`
+        : '🎉 Final video is ready!';
+      finalVideoDiv.innerHTML = `
+        <h3 class="sub" style="margin-top:20px">Final video</h3>
+        <div class="final-video">
+          <video src="${state.final_video}" controls></video><br>
+          <a class="download" href="${state.final_video}" download="${(currentMode === 'podcast' ? val('podcast_output_name') : val('output_name')) || 'final_video.mp4'}">⬇️ Download final video</a>
+        </div>`;
+
+      if (state.script_turns && state.script_turns.length){
+        const SEGMENT_LABELS = {
+          cold_open: '🎬 Cold open', intro: '👋 Intro', topic: '💬 Discussion',
+          fun_fact: '✨ Fun fact', sign_off: '👋 Sign-off',
+        };
+        const hostAName = val('podcast_host_a_name') || 'A';
+        const hostBName = val('podcast_host_b_name') || 'B';
+        let lastSegment = null;
+        let scriptHtml = '';
+        state.script_turns.forEach(turn => {
+          if (turn.segment && turn.segment !== lastSegment){
+            scriptHtml += `<div class="hint" style="margin-top:10px">${SEGMENT_LABELS[turn.segment] || turn.segment}</div>`;
+            lastSegment = turn.segment;
+          }
+          const speakerName = turn.speaker === 'A' ? hostAName : hostBName;
+          scriptHtml += `<p style="margin:4px 0"><strong>${escapeHtml(speakerName)}:</strong> ${escapeHtml(turn.line)}</p>`;
+        });
+        const scriptDetails = document.createElement('details');
+        scriptDetails.style.marginTop = '20px';
+        scriptDetails.innerHTML = `<summary>Full script</summary><div style="margin-top:10px">${scriptHtml}</div>`;
+        finalVideoDiv.appendChild(scriptDetails);
+      }
+
+      generateBtn.disabled = false;
+      generatePodcastBtn.disabled = false;
+      stopBtn.style.display = 'none';
+    } else if (state.status === 'cancelling'){
+      stopBtn.disabled = true;
+    }
+  });
+}
+
+generateBtn.addEventListener('click', () => {
+  currentMode = 'video';
+  const payload = {
+    project_id: val('project_id'),
+    location: val('location'),
+    text_model: val('text_model'),
+    image_model: val('image_model'),
+    video_model: val('video_model'),
+    threshold: val('threshold'),
+    max_retries: val('max_retries'),
+    character_type: getCharacterType(),
+    content_type: getContentType(),
+    series_name: val('series_name'),
+    brief: val('brief'),
+    narration_language: val('narration_language'),
+    script: val('script'),
+    voice_profile: val('voice_profile'),
+    character_prompt: val('character_prompt'),
+    style_prefix: val('style_prefix'),
+    num_scenes: val('num_scenes'),
+    aspect_ratio: val('aspect_ratio'),
+    output_name: val('output_name'),
+    watermark_text: val('watermark_text'),
+  };
+
+  scenesDiv.innerHTML = '';
+  finalVideoDiv.innerHTML = '';
+  statusBox.className = 'status-box';
+  statusBox.textContent = 'Starting...';
+  generateBtn.disabled = true;
+
+  fetch('/api/generate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  }).then(async r => {
+    if (!r.ok){
+      const body = await r.json();
+      statusBox.classList.add('err');
+      statusBox.textContent = body.error || 'Failed to start generation.';
+      generateBtn.disabled = false;
+      return;
+    }
+    stopBtn.style.display = 'block';
+    stopBtn.disabled = false;
+    pollTimer = setInterval(poll, 2000);
+  });
+});
+
+generatePodcastBtn.addEventListener('click', () => {
+  currentMode = 'podcast';
+  const payload = {
+    project_id: val('project_id'),
+    location: val('location'),
+    text_model: val('text_model'),
+    image_model: val('image_model'),
+    video_model: val('video_model'),
+    brief: val('podcast_brief'),
+    host_a_name: val('podcast_host_a_name'),
+    host_b_name: val('podcast_host_b_name'),
+    narration_language: val('podcast_narration_language'),
+    character_description: val('podcast_character_description'),
+    podcast_name: val('podcast_name'),
+    background_setting: val('podcast_background_setting'),
+    script: val('podcast_script'),
+    length_minutes: val('podcast_length_minutes'),
+    aspect_ratio: val('podcast_aspect_ratio'),
+    add_music: document.getElementById('podcast_add_music').checked,
+    animation_mode: document.getElementById('podcast_animate').checked ? 'full' : 'static',
+    output_name: val('podcast_output_name'),
+  };
+
+  scenesDiv.innerHTML = '';
+  finalVideoDiv.innerHTML = '';
+  statusBox.className = 'status-box';
+  statusBox.textContent = 'Starting...';
+  generatePodcastBtn.disabled = true;
+
+  fetch('/api/generate_podcast', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  }).then(async r => {
+    if (!r.ok){
+      const body = await r.json();
+      statusBox.classList.add('err');
+      statusBox.textContent = body.error || 'Failed to start generation.';
+      generatePodcastBtn.disabled = false;
+      return;
+    }
+    stopBtn.style.display = 'block';
+    stopBtn.disabled = false;
+    pollTimer = setInterval(poll, 2000);
+  });
+});
+
+stopBtn.addEventListener('click', () => {
+  stopBtn.disabled = true;
+  statusBox.textContent = 'Stopping...';
+  fetch('/api/cancel', {method: 'POST'}).then(async r => {
+    if (!r.ok){
+      const body = await r.json().catch(() => ({}));
+      stopBtn.disabled = false;
+      statusBox.textContent = body.error || 'Could not stop -- it may have just finished.';
+    }
+  });
+});
+
+// Resume tracking if a generation is already in progress (e.g. after a page reload).
+fetch('/api/status').then(r => r.json()).then(state => {
+  if (state.status === 'running' || state.status === 'cancelling'){
+    generateBtn.disabled = true;
+    stopBtn.style.display = 'block';
+    stopBtn.disabled = state.status === 'cancelling';
+    renderScenes(state.scenes || {});
+    if (state.messages && state.messages.length){
+      statusBox.textContent = state.messages[state.messages.length - 1];
+    }
+    pollTimer = setInterval(poll, 2000);
+  }
+});
+</script>
+</body>
+</html>

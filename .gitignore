@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Generated runtime state from series continuity (character refs, recap
+# state) -- not source, and includes generated images.
+series_data/
+
+# Local environment/config that should never be committed.
+.env
+*.env
